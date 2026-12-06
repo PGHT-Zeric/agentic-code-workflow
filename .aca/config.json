@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "project": {
+    "name": "aca-cli",
+    "kind": "brownfield"
+  },
+  "commands": {
+    "test": "npm test",
+    "lint": null,
+    "typecheck": null,
+    "build": null,
+    "dev": null
+  },
+  "gate": {
+    "run": [
+      "test"
+    ],
+    "timeoutSec": 300,
+    "maxRetries": 3,
+    "secrets": true,
+    "hygiene": "error",
+    "naming": "warn",
+    "limits": {
+      "fileLines": 400
+    }
+  },
+  "memory": {
+    "paths": [
+      "mem",
+      "docs"
+    ]
+  },
+  "context": {
+    "maxTokens": 600
+  }
+}

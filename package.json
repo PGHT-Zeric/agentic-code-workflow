@@ -1,0 +1,39 @@
+{
+  "name": "aca-cli",
+  "version": "0.1.0",
+  "description": "Universal layer that gives every AI coding agent shared rules, skills, memory, MCP tools and enforced quality gates.",
+  "type": "module",
+  "bin": {
+    "aca": "bin/aca.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "templates",
+    "registry",
+    "docs",
+    "install.sh",
+    "install.ps1",
+    "install.cmd"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "test": "node --test",
+    "gate": "node bin/aca.mjs gate"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "coding-agent",
+    "mcp",
+    "agents-md",
+    "memory",
+    "cursor",
+    "claude-code",
+    "codex"
+  ],
+  "license": "MIT"
+}

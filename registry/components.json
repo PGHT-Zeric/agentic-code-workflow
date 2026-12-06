@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "verified": "2026-12-05",
+  "tools": {
+    "addMcp": "add-mcp@2.6.1"
+  },
+  "components": [
+    {
+      "id": "context7",
+      "kind": "mcp",
+      "title": "Context7: current library docs on demand",
+      "default": true,
+      "license": "MIT",
+      "tokens": 1400,
+      "tested": "2026-12-05",
+      "needs": ["npx"],
+      "server": { "name": "context7", "command": "npx -y @upstash/context7-mcp@4.9.4" }
+    },
+    {
+      "id": "playwright",
+      "kind": "mcp",
+      "title": "Playwright: drive a real browser to test UIs",
+      "default": false,
+      "license": "Apache-2.0",
+      "tokens": 5300,
+      "tested": "2026-12-05",
+      "needs": ["npx"],
+      "server": { "name": "playwright", "command": "npx -y @playwright/mcp@0.0.86" },
+      "caution": "Adds about 5,300 tokens to every session while installed (25 browser tools). Add it when you test UIs and run `aca remove playwright` afterwards."
+    },
+    {
+      "id": "basic-memory",
+      "kind": "mcp",
+      "title": "Basic Memory: knowledge graph over Markdown notes (optional memory upgrade)",
+      "default": false,
+      "license": "AGPL-3.0-or-later",
+      "tokens": null,
+      "needs": ["uvx"],
+      "server": { "name": "basic-memory", "command": "uvx basic-memory@1.0.0 mcp" },
+      "caution": "Not run on the machine that built aca (needs uv). It indexes and writes notes on its own."
+    },
+    {
+      "id": "openspec",
+      "kind": "cli",
+      "title": "OpenSpec: spec-driven change proposals (optional planning add-on)",
+      "default": false,
+      "license": "MIT",
+      "needs": ["npm"],
+      "bin": "openspec",
+      "install": { "command": "npm", "args": ["install", "-g", "@fission-ai/openspec@2.3.0"] },
+      "then": "In a project: `openspec init`, then follow its prompts."
+    },
+    {
+      "id": "spec-kit",
+      "kind": "guide",
+      "title": "Spec Kit: GitHub's spec-driven toolkit (optional planning add-on)",
+      "default": false,
+      "license": "MIT",
+      "steps": [
+        "uv tool install specify-cli",
+        "In a project: `specify init <name> --integration <your-agent>` (see their \"Existing projects\" guide for code you already have)."
+      ]
+    },
+    {
+      "id": "claude-mem",
+      "kind": "guide",
+      "title": "claude-mem: automatic session capture with a local worker (optional memory add-on)",
+      "default": false,
+      "license": "Apache-2.0",
+      "steps": [
+        "npx claude-mem install",
+        "The installer offers a browser sign-in and a paid trial; use `--provider` or `CLAUDE_MEM_ONLINE_OPTIN=false` to skip it.",
+        "Anonymous analytics are on by default: `npx claude-mem telemetry disable`.",
+        "It runs a background worker and stores memory in ~/.claude-mem. aca does not run this for you."
+      ]
+    }
+  ]
+}

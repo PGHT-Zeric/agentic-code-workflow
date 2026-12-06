@@ -1,0 +1,7 @@
+# One line-ending rule for everyone: LF in the repository and in checkouts.
+# Shell scripts and the node shebang break with CRLF on Linux and macOS.
+* text=auto eol=lf
+
+# Windows command shims need CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf

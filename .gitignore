@@ -1,0 +1,5 @@
+node_modules/
+.aca/state/
+*.log
+*.tmp
+.DS_Store
