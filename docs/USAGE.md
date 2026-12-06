@@ -131,6 +131,8 @@ Rules worth knowing:
   evidence and fails loudly if the history is shallow (`fetch-depth: 0` in Actions).
 - A passing run records fresh evidence in `.aca/state/`, tied to a fingerprint of the
   working tree; the stop hook skips re-running the gate when nothing changed.
+- When `npm test` fails, the gate report shows the first `not ok` subtest in the log when
+  it can find one, not only the passing lines at the bottom (which hid the real failure).
 
 ## Project config
 

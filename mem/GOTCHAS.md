@@ -94,3 +94,7 @@ Symptom: in a script or sandbox test, aca trust prints the commands and exits 1 
 ## aca mem handoff replaces whole sections and keeps no backup
 
 Symptom: a short --status wiped the long running Status list in mem/ACTIVE_CONTEXT.md, and --next and --blockers did the same to Next and Blockers. Cause: writeHandoff in src/memory/store.js replaces the whole body of every section whose flag is given and writes with writeAtomic, so there is no backup and no warning (only fields you leave out stay). Fix: read the section first and pass the full new text, or edit the file by hand. Recovery that worked with no git: the Cursor hook log keeps the full text of each edit made through the editor tools (file_path and content in the INPUT of a preToolUse), so the last edit before the handoff was extracted from there. Task T-013 makes the command safe.
+
+## git push says the receiving end does not support the repository's hash algorithm
+
+Symptom: git push -u origin main fails with 'the receiving end does not support this repository's hash algorithm'. Cause: the local repo uses SHA-1 (the git default) and the GitHub repo was created with SHA-256 (git ls-remote or the receive-pack advertisement shows object-format=sha256); the two formats cannot be mixed or converted. Fix: create the GitHub repo again with the default SHA-1 format, or rebuild the local repo with git init --object-format=sha256. Fixed on 2026-12-06 by recreating the remote as SHA-1.

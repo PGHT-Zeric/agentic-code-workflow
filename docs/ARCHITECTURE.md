@@ -148,7 +148,7 @@ clone instead of silently checking nothing.
 
 | Agent | Instructions | Skills | MCP | Hooks | Tested on the build machine |
 |-------|--------------|--------|-----|-------|-----------------------------|
-| Cursor | AGENTS.md | `~/.agents/skills` | add-mcp | `~/.cursor/hooks.json` | config files + simulated payloads; one real `stop` call (Windows) |
+| Cursor | AGENTS.md | `~/.agents/skills` | add-mcp | `~/.cursor/hooks.json` | config files + simulated payloads; real start, stop and edit calls (Windows) |
 | Claude Code | CLAUDE.md `@AGENTS.md` | `~/.claude/skills` | add-mcp | `~/.claude/settings.json` | config files + simulated payloads |
 | Codex | AGENTS.md | `~/.agents/skills` | add-mcp (TOML) | `~/.codex/hooks.json` (needs `/hooks` trust) | config files + simulated payloads |
 | Gemini CLI | GEMINI.md `@AGENTS.md` | `~/.agents/skills` | add-mcp | `~/.gemini/settings.json` | config files + simulated payloads |
@@ -160,10 +160,11 @@ Only Cursor and Claude Code get the `edit` hook; the others have start and stop.
 
 "Simulated payloads" means the handler is driven with input in the vendor's
 documented format and its output is checked against the documented response shape.
-Only Cursor has called the hook for real on the build machine: one `stop` call on Windows,
-whose keys matched the documentation (the session-start call has not been seen yet). For
-every other agent the first real run happens on yours. `aca doctor` executes each installed
-hook command through the platform shell
+Only Cursor has called the hooks for real on the build machine: start, stop and edit calls
+on Windows, many times, each answered with valid JSON and with payload keys that matched
+the documentation. One stop was a real block: the gate failed and the failure report went
+back to the agent as a follow-up message. For every other agent the first real run happens
+on yours. `aca doctor` executes each installed hook command through the platform shell
 and checks its answer, and [USAGE.md](USAGE.md#check-the-hooks-in-your-agent) shows
 how to watch a real agent call it.
 

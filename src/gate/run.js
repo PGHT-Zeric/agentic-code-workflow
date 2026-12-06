@@ -1,7 +1,7 @@
 // Run the gate: configured commands plus built-in checks, then record evidence.
 // A check that cannot run reports "skip" with the reason. It never reports "pass".
 
-import { runShell, tailLines } from '../core/proc.js';
+import { runShell, failureTail } from '../core/proc.js';
 import { inGit } from '../core/git.js';
 import { addedLines, compareRef } from './diff.js';
 import { scanSecrets, checkHygiene, checkNaming, checkSize, checkDocs } from './checks.js';
@@ -22,7 +22,7 @@ async function runCommand(root, id, cmd, timeoutSec) {
   });
   const ok = r.code === 0 && !r.timedOut;
   const detail = r.timedOut ? `timed out after ${timeoutSec}s` : ok ? '' : `exit ${r.code}`;
-  const tail = ok ? '' : tailLines(`${r.out}\n${r.err}`, 30).slice(-TAIL_CHARS);
+  const tail = ok ? '' : failureTail(`${r.out}\n${r.err}`, { keep: 30, maxChars: TAIL_CHARS });
   return { id, kind: 'command', cmd, status: ok ? 'pass' : 'fail', detail, ms: r.ms, tail };
 }
 

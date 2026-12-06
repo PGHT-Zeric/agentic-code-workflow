@@ -21,7 +21,7 @@ One line per task under its priority: `- [ ] T-001 Title`. Add with `aca task ad
   The edit guard relies on stop to free claims. Compare Cursor's own hook log with ~/.aca/hook-debug.log.
   Seen 2026-12-06 in Cursor's own hook log (the live file is the newest cursor.hooks.workspaceId-*.log; Windows may show it as 0 bytes): no stop request at the turn ends of about 06:54 and 07:03:50 UTC. Stop was requested at 07:02:40 (aborted: a cancelled question form) and 07:10:55 (completed); both freed the claims. aca was never called for the missed ends, so this is not an aca defect. Every missed end was followed within a minute by the user's next message; the ends that got a stop were followed by a cancel, a long gap, a gap of a minute and a half (07:20:29), or nothing. Best guess, not proven: Cursor skips stop when the next message is already waiting, because the chat never goes idle. Ruled out: a finished background job nobody read. Test: send a message while the agent is still working, then look for a stop request at that boundary. If the guess holds, claims stay while turns are chained and free at the first idle stop or after 5 minutes.
 - [ ] T-013 Make aca mem handoff safe: it replaces whole sections and keeps no backup
-  writeHandoff (src/memory/store.js) replaces the whole body of each given section with writeAtomic: no backup, no warning. Found when a short --status wiped the running status list. Options: copy the file under .aca/state before writing; refuse to shrink a section by more than a few lines unless --replace is given; or add an append mode. Needs a test.
+  writeHandoff (src/memory/store.js) replaces the whole body of each given section with writeAtomic: no backup, no warning. Found when a short --status wiped the running status list. Options: copy the file under .aca/state before writing; refuse to shrink a section by more than a few lines unless --replace is given; or add an append mode. Needs a test. When fixed, update the warning on the `aca mem handoff` line in README step 5.
 
 ## Low
 
@@ -35,3 +35,5 @@ One line per task under its priority: `- [ ] T-001 Title`. Add with `aca task ad
 - [ ] T-011 Widen the install to Codex, OpenCode, Copilot CLI and Antigravity after a second live check
 - [ ] T-012 Delete ~/.aca/hook-debug when the live checks are done
   The debug log grows with every call.
+- [ ] T-014 Commit install.sh with the execute bit
+  Run git update-index --chmod=+x install.sh, then commit. It is mode 100644 now, so ./install.sh fails after a clone on Linux and macOS. The README uses sh install.sh meanwhile.

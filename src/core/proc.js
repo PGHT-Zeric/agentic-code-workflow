@@ -140,3 +140,13 @@ export function stripAnsi(text) {
 export function tailLines(text, n = 20) {
   return stripAnsi(text).split(/\r?\n/).filter((l) => l.trim()).slice(-n).join('\n');
 }
+
+/** Output tail for a failed command: the first failing subtest when present, otherwise `tailLines`. */
+export function failureTail(text, { keep = 30, maxChars = 3000 } = {}) {
+  const lines = stripAnsi(text).split(/\r?\n/);
+  const failAt = lines.findIndex((l) => /^not ok\b/.test(l.trim()));
+  const body = failAt >= 0
+    ? lines.slice(failAt, failAt + keep).filter((l) => l.trim()).join('\n')
+    : tailLines(text, keep);
+  return body.length <= maxChars ? body : body.slice(body.length - maxChars);
+}

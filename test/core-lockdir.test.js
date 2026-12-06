@@ -33,24 +33,24 @@ test('sleepSync really waits', () => {
 });
 
 /** Several processes bump one counter file in lock step. Returns the final count. */
-async function bump({ locked, workers = 4, rounds = 40 }) {
+async function bump({ locked, workers = 6, rounds = 50, pauseMs = 12 }) {
   const dir = tempDir('aca-lock-');
   const counter = write(path.join(dir, 'count.txt'), '0');
   const startAt = Date.now() + 1200; // a shared start line, so the processes really overlap
   const code = `
     import fs from 'node:fs';
     import { withLock, sleepSync } from ${JSON.stringify(MODULE)};
-    const [counter, lockDir, startAt, rounds, locked] = process.argv.slice(1);
+    const [counter, lockDir, startAt, rounds, locked, pauseMs] = process.argv.slice(1);
     while (Date.now() < Number(startAt)) sleepSync(2);
     const step = () => {
       const n = Number(fs.readFileSync(counter, 'utf8'));
-      sleepSync(3); // a wide read-then-write window: without a lock, updates are lost
+      sleepSync(Number(pauseMs)); // a wide read-then-write window: without a lock, updates are lost
       fs.writeFileSync(counter, String(n + 1));
     };
     for (let i = 0; i < Number(rounds); i++) locked === '1' ? withLock(lockDir, step, { waitMs: 20000 }) : step();
   `;
   const run = () => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', code, counter, path.join(dir, 'lock'), String(startAt), String(rounds), locked ? '1' : '0'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code, counter, path.join(dir, 'lock'), String(startAt), String(rounds), locked ? '1' : '0', String(pauseMs)], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '';
     child.stderr.on('data', (d) => (err += d));
     child.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`worker exited ${c}: ${err}`))));
@@ -60,8 +60,12 @@ async function bump({ locked, workers = 4, rounds = 40 }) {
 }
 
 test('withLock serialises processes: no update is lost (and without it, updates are lost)', { timeout: 120_000 }, async () => {
-  const control = await bump({ locked: false });
-  assert.ok(control.count < control.total, `the control must lose updates or this test proves nothing (got ${control.count}/${control.total})`);
+  let control;
+  for (let tryNo = 0; tryNo < 4; tryNo++) {
+    control = await bump({ locked: false });
+    if (control.count < control.total) break;
+  }
+  assert.ok(control.count < control.total, `the control must lose updates or this test proves nothing (got ${control.count}/${control.total} after 4 tries)`);
   const guarded = await bump({ locked: true });
   assert.equal(guarded.count, guarded.total);
 });

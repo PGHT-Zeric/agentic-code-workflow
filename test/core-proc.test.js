@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { run, runShell, which, tailLines, stripAnsi } from '../src/core/proc.js';
+import { run, runShell, which, tailLines, failureTail, stripAnsi } from '../src/core/proc.js';
 
 test('run captures output and exit code', async () => {
   const ok = await run(process.execPath, ['-e', 'console.log("hi")']);
@@ -48,4 +48,13 @@ test('which finds node and rejects unknown names', () => {
 test('tailLines and stripAnsi clean output', () => {
   assert.equal(stripAnsi('\u001b[31mred\u001b[0m'), 'red');
   assert.equal(tailLines('a\n\nb\nc\n', 2), 'b\nc');
+});
+
+test('failureTail surfaces the first failing subtest, not only the passing lines at the end', () => {
+  const passingEnd = Array.from({ length: 50 }, (_, i) => `ok ${i + 300} - fine`).join('\n');
+  const out = `not ok 5 - broken\n  AssertionError: nope\n${passingEnd}\n# fail 1`;
+  assert.match(failureTail(out), /not ok 5 - broken/);
+  assert.match(failureTail(out), /AssertionError: nope/);
+  assert.doesNotMatch(tailLines(out, 10), /not ok 5/);
+  assert.equal(failureTail('line1\nline2\nline3\n', { keep: 2 }), 'line2\nline3');
 });
