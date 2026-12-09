@@ -1,11 +1,16 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { parseFlags, UsageError } from '../core/args.js';
-import { say } from '../core/out.js';
+import { say, paint } from '../core/out.js';
+import { createBackup } from '../core/backup.js';
+import { runPlan, formatResult, hasErrors } from '../core/plan.js';
+import { acaHome } from '../core/paths.js';
 import { clipTokens } from '../core/tokens.js';
 import { changedFiles } from '../core/git.js';
 import { findAcaRoot } from '../core/root.js';
 import { loadConfig } from '../project/config.js';
 import { loadSections, searchMem, findSection, addEntry, writeHandoff } from '../memory/store.js';
+import { planCompact, KEEP_STATUS } from '../memory/compact.js';
 
 const SPEC = {
   type: { type: 'string' },
@@ -21,6 +26,8 @@ const SPEC = {
   next: { type: 'string' },
   blockers: { type: 'string' },
   files: { type: 'boolean' },
+  keep: { type: 'string' },
+  apply: { type: 'boolean' },
   help: { type: 'boolean' },
 };
 
@@ -29,8 +36,12 @@ aca mem show <id> [--full]
 aca mem list [--type t] [--all]
 aca mem add decision|gotcha|note "<title>" --body "<text>" | --body -   [--tags a,b] [--force]
 aca mem handoff [--task t] [--status s] [--next n] [--blockers b] [--files]
+aca mem compact [--keep n] [--apply] [--json]
 
-Memory is Markdown under mem/ and docs/. Search returns an index; show returns one section.`;
+Memory is Markdown under mem/ and docs/. Search returns an index; show returns one section.
+compact moves the oldest Status items of mem/ACTIVE_CONTEXT.md (all but the last --keep, default
+${KEEP_STATUS}) and the done tasks of mem/TASKS.md, word for word, to mem/archive/<month>.md. Search
+still finds them. It shows the plan; --apply backs the files up (undo with \`aca undo\`) and writes.`;
 
 const SHOW_CAP = 800;
 const row = (s, extra = '') => `${s.id}  [${s.type}] ~${s.tokens}t${extra}`;
@@ -99,6 +110,30 @@ function handoff(root, flags) {
   return 0;
 }
 
+async function compact(root, flags) {
+  const keep = flags.keep === undefined ? KEEP_STATUS : Number(flags.keep);
+  if (!Number.isInteger(keep) || keep < 0) throw new UsageError('--keep must be a whole number, 0 or more');
+  const plan = planCompact(root, { keep });
+  const dry = !flags.apply;
+  const backup = dry || !plan.ops.length ? null : createBackup(path.join(acaHome(), 'backups'));
+  const results = await runPlan(plan.ops, { dryRun: dry, backup });
+  if (flags.json) {
+    say(JSON.stringify({ dryRun: dry, keep, archive: plan.archive, changes: plan.changes, results }, null, 2));
+    return hasErrors(results) ? 1 : 0;
+  }
+  if (!plan.changes.length) {
+    say(`Nothing to compact: Status has ${keep} items or fewer and no task is done.`);
+    return 0;
+  }
+  say(`Compact memory ${dry ? '(nothing written)' : '(applied)'}`);
+  plan.changes.forEach((c) => say(`  ${c.file.padEnd(24)} ${String(c.count).padStart(3)} ${c.what.padEnd(17)} ~${c.before}t -> ~${c.after}t`));
+  say(`  moved to ${plan.archive} ${paint.dim('(word for word; aca mem search finds it)')}`);
+  results.forEach((r) => say(`  ${formatResult(r, root)}`));
+  if (dry) say('\nNext: review the plan, then run `aca mem compact --apply`.');
+  else if (backup?.count()) say(`\nBackup: ${backup.runId}  (undo: aca undo ${backup.runId})`);
+  return hasErrors(results) ? 1 : 0;
+}
+
 export async function run(argv) {
   const [sub, ...rest] = argv;
   if (!sub || sub === '--help' || sub === 'help') {
@@ -114,6 +149,7 @@ export async function run(argv) {
     case 'list': return list(root, cfg, flags);
     case 'add': return add(root, args, flags);
     case 'handoff': return handoff(root, flags);
+    case 'compact': return compact(root, flags);
     default: throw new UsageError(`Unknown mem command "${sub}".\n\n${usage}`);
   }
 }

@@ -9,8 +9,8 @@ import { readPayload, findHookRoot } from '../hooks/payload.js';
 import { runHook } from '../hooks/runtime.js';
 import { asciiJson, allowEdit } from '../hooks/shapes.js';
 
-const EVENTS = ['start', 'stop', 'edit'];
-const SAFE_FIELDS = ['hook_event_name', 'status', 'loop_count', 'source', 'stop_hook_active', 'cwd', 'workspace_roots', 'tool_name', 'conversation_id', 'session_id', 'generation_id', 'tool_use_id', 'parent_tool_call_id'];
+const EVENTS = ['start', 'stop', 'edit', 'compact'];
+const SAFE_FIELDS = ['hook_event_name', 'status', 'loop_count', 'source', 'trigger', 'stop_hook_active', 'cwd', 'workspace_roots', 'tool_name', 'conversation_id', 'session_id', 'generation_id', 'tool_use_id', 'parent_tool_call_id'];
 
 export const usage = `aca hook <${HOOK_AGENTS.join('|')}> <${EVENTS.join('|')}>
 

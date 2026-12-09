@@ -8,7 +8,7 @@ import { COMMANDS } from '../src/cli/main.js';
 import { countTokens } from '../src/core/tokens.js';
 
 const SKILLS = path.join(ROOT, 'skills');
-const NAMES = ['aca-adopt', 'aca-audit', 'aca-build', 'aca-plan', 'aca-start'];
+const NAMES = ['aca-adopt', 'aca-audit', 'aca-build', 'aca-plan', 'aca-start', 'aca-tasks'];
 
 function parse(name) {
   const text = read(path.join(SKILLS, name, 'SKILL.md'));
@@ -17,7 +17,7 @@ function parse(name) {
   return { text, head, name: field('name'), description: field('description') };
 }
 
-test('five skills ship, each a folder holding only SKILL.md', () => {
+test('six skills ship, each a folder holding only SKILL.md', () => {
   const found = fs.readdirSync(SKILLS).sort();
   assert.deepEqual(found, NAMES);
   for (const name of NAMES) assert.deepEqual(fs.readdirSync(path.join(SKILLS, name)), ['SKILL.md']);
@@ -51,7 +51,7 @@ test('frontmatter is plain YAML: single "key: value" lines with no ": " or " #" 
   assert.deepEqual(bad, [], 'these frontmatter lines are not valid YAML, so agents skip the skill');
 });
 
-test('descriptions are the always-on cost: all five stay under 300 tokens', () => {
+test('descriptions are the always-on cost: all six stay under 300 tokens', () => {
   const total = NAMES.reduce((sum, n) => sum + countTokens(`${parse(n).name}: ${parse(n).description}`), 0);
   assert.ok(total < 300, `descriptions cost ~${total} tokens`);
 });
@@ -62,7 +62,7 @@ test('bodies stay short enough to read on demand', () => {
 
 test('every aca command and flag a skill names exists', async () => {
   const MEM_SUBS = ['search', 'show', 'list', 'add', 'handoff'];
-  const TASK_SUBS = ['add', 'list', 'start', 'done', 'priority'];
+  const TASK_SUBS = ['add', 'list', 'show', 'edit', 'start', 'done', 'stop', 'status', 'priority', 'rm', 'serve'];
   for (const name of NAMES) {
     for (const [, snippet] of parse(name).text.matchAll(/`(aca [^`]+)`/g)) {
       const [, command, second] = snippet.split(/\s+/);

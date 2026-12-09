@@ -29,7 +29,7 @@ export function slugify(heading) {
   return heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'section';
 }
 
-/** active | gotcha | decision | note | doc, from the front matter or the file name. */
+/** active | gotcha | decision | note | archive | doc, from the front matter or the file name. */
 export function typeOf(file, meta = {}) {
   if (meta.type) return String(meta.type);
   const f = file.toLowerCase();
@@ -37,6 +37,7 @@ export function typeOf(file, meta = {}) {
   if (f.endsWith('gotchas.md')) return 'gotcha';
   if (f.endsWith('key_decisions.md') || f.includes('/adr/')) return 'decision';
   if (f.startsWith('mem/notes/')) return 'note';
+  if (f.startsWith('mem/archive/')) return 'archive';
   return 'doc';
 }
 

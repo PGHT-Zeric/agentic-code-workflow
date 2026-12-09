@@ -1,13 +1,15 @@
-// The three hooks. `start` hands the agent a short brief. `stop` runs the gate when files changed during
+// The hooks. `start` hands the agent a short brief. `stop` runs the gate when files changed during
 // the turn and sends the agent back to work (up to gate.maxRetries times) while it fails; when the turn
 // really ends it also frees the files the session claimed. `edit` (edit.js) keeps two agents off one file.
+// `compact` runs before the agent summarizes a long chat: it saves a checkpoint that the start brief after
+// the compaction shows, and the start that follows keeps the gate baseline, so earlier edits are still gated.
 // Whenever something is unclear the agent is let through: a broken hook must never trap a session.
 
 import { loadConfig, commandsHash } from '../project/config.js';
 import { trustState } from '../gate/trust.js';
 import { runGate } from '../gate/run.js';
 import { formatPacket } from '../gate/packet.js';
-import { fingerprint, readState } from '../gate/state.js';
+import { fingerprint, readState, writeState } from '../gate/state.js';
 import { appendJournal } from '../memory/journal.js';
 import { changedFiles } from '../core/git.js';
 import { standardsText } from '../agents/standards.js';
@@ -21,17 +23,41 @@ import { payloadSession } from '../coord/session.js';
 import { releaseSession } from '../coord/claims.js';
 
 const FILE_LIMIT = 20;
+const CHECKPOINT_MS = 6 * 60 * 60_000; // a checkpoint older than this belongs to an earlier piece of work
 const nowIso = () => new Date().toISOString();
 
 /** Agents without a global rules file (Cursor) get the standards in the session brief instead. */
 const needsStandards = (agent) => AGENTS.find((a) => a.id === agent)?.instructions() === null;
 
+/** The checkpoint the compact hook saved for this chat, or null when it is another chat's or too old. */
+function ownCheckpoint(root, session, now = Date.now()) {
+  const cp = readState(root, 'checkpoint');
+  if (!cp || (cp.session || '') !== (session || '')) return null;
+  return now - Date.parse(cp.at) <= CHECKPOINT_MS ? cp : null;
+}
+
 function startHook({ agent, root, cfg, trust, payload }) {
   if (trust !== 'trusted') return startOutput(agent, trustNotice(trust));
-  writeSession(root, { agent, startedAt: nowIso(), lastStop: fingerprint(root), attempts: 0 });
-  appendJournal(root, { kind: 'start', agent });
+  const session = payloadSession(payload);
+  const compacted = payload.source === 'compact';
+  // After a compaction the same chat goes on: keep the baseline, so edits made before it are still gated.
+  if (!compacted || readSession(root).lastStop === undefined) {
+    writeSession(root, { agent, startedAt: nowIso(), lastStop: fingerprint(root), attempts: 0 });
+  }
+  appendJournal(root, { kind: 'start', agent, ...(payload.source ? { source: payload.source } : {}) });
   const standards = needsStandards(agent) ? standardsText() : '';
-  return startOutput(agent, buildBrief(root, cfg, { standards, session: payloadSession(payload) }));
+  const checkpoint = compacted ? ownCheckpoint(root, session) : null;
+  return startOutput(agent, buildBrief(root, cfg, { standards, session, checkpoint }));
+}
+
+/** Before a compaction: note what this chat has changed, for the brief that follows it. Never blocks it. */
+function compactHook({ agent, root, trust, payload }) {
+  if (trust !== 'trusted') return {};
+  const trigger = typeof payload.trigger === 'string' ? payload.trigger : '';
+  const files = (changedFiles(root) ?? []).filter((f) => !f.startsWith('.aca/state/')).slice(0, FILE_LIMIT);
+  writeState(root, 'checkpoint', { at: nowIso(), agent, trigger, session: payloadSession(payload), files });
+  appendJournal(root, { kind: 'compact', agent, trigger, files });
+  return {};
 }
 
 /** Evidence for exactly this tree and these commands, running the gate only when none exists. */
@@ -109,5 +135,6 @@ export async function runHook({ agent, event, payload = {}, env = process.env, c
   if (event === 'start') return startHook(ctx);
   if (event === 'stop') return stopHook(ctx);
   if (event === 'edit') return editHook(ctx);
+  if (event === 'compact') return compactHook(ctx);
   return {};
 }

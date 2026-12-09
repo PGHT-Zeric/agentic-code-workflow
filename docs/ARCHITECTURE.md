@@ -63,8 +63,8 @@ aca install [--agents a,b] [--hooks] [--mcp ids|--no-mcp] [--no-path] [--dry-run
 aca init    [--apply] [--kind greenfield|brownfield] [--docs] [--ci] [--trust]
 aca map     [--max N]                 deterministic project map
 aca ctx     "<task>" [--max N]        memory hits + likely files, ~500 tokens
-aca mem     search|show|list|add|handoff
-aca task    add|list|start|done|priority   task list with High, Medium, Low (mem/TASKS.md)
+aca mem     search|show|list|add|handoff|compact
+aca task    add|list|show|edit|start|done|stop|status|priority|rm|serve   task list with High, Medium, Low (mem/TASKS.md)
 aca lock    status|release|mode        several agents: who edits what, free a file, guard mode
 aca gate    [--only a,b] [--strict] [--base <ref>] [--json]
 aca trust   [--yes|--revoke]          allow hooks to run this repo's commands
@@ -100,6 +100,13 @@ match the trusted hash. A changed config is untrusted until re-approved.
 Hooks fail open: any internal error prints a valid empty response and exits 0, so a
 bug in `aca` can never block an agent. Retries are counted by `aca` itself, not by
 the agent, and the counter goes stale after 15 minutes.
+
+**Compaction.** `compact` hook (Claude Code `PreCompact`): before a long chat is summarized,
+it saves `.aca/state/checkpoint.json` (the uncommitted files). The start hook that follows
+(`source: "compact"`) shows them in the brief and keeps the session's gate baseline, so edits
+made before the compaction are still gated at the next stop. It never blocks a compaction.
+`aca mem compact` is its counterpart for memory files: old Status items and done tasks move
+word for word to `mem/archive/`, which stays searchable, through a backed-up plan.
 
 **Edit guard.** `edit` hook (Cursor `preToolUse`, Claude Code `PreToolUse`): before an
 agent changes a file, `src/coord/` decides whether another agent session already owns it
@@ -180,7 +187,7 @@ src/gate/              run, checks (secrets, hygiene, naming, size, docs), diff,
 src/agents/            defs (per-agent paths), setup (install plan), hookcfg + hookcmd (hook files),
                        mcp (add-mcp), registry + addons (components), runtime, pathenv, standards, health (doctor), budget
 src/hooks/             runtime (start, stop), edit (edit guard hook), payload + shapes (per-agent in/out), brief, session
-src/tasks/             store (mem/TASKS.md: add, status, priority, summary)
+src/tasks/             store (mem/TASKS.md: add, edit, remove, status, priority, summary), serve + page (local task board)
 src/coord/             state (.aca/state/coord), session (who is who), target (which files), claims, rank (order, deadlock), guard (hold), mode
 src/cli/               one file per command + main (command table)
 skills/                aca-start, aca-plan, aca-build, aca-audit, aca-adopt

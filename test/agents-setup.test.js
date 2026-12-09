@@ -130,7 +130,7 @@ test('install --hooks writes hook entries that point at the runtime copy', async
   const codex = readJson(asHome(home, '.codex', 'hooks.json'));
   const gemini = readJson(asHome(home, '.gemini', 'settings.json'));
   assert.deepEqual(findHooks(cursor, 'cursor'), { start: true, stop: true, edit: true });
-  assert.deepEqual(findHooks(claude, 'claude'), { start: true, stop: true, edit: true });
+  assert.deepEqual(findHooks(claude, 'claude'), { start: true, stop: true, edit: true, compact: true });
   assert.deepEqual(findHooks(codex, 'codex'), { start: true, stop: true });
   assert.deepEqual(findHooks(gemini, 'gemini'), { start: true, stop: true });
   assert.equal(gemini.theme, 'dark');

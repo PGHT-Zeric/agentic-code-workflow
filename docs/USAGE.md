@@ -56,6 +56,7 @@ aca mem search "<query>"             index of matching sections (id, type, size,
 aca mem show <id> [--full]           one section
 aca mem add decision|gotcha|note "<title>" --body "<text>"
 aca mem handoff --task .. --status .. --next .. --blockers ..
+aca mem compact [--keep n] [--apply]  move old Status items and done tasks to mem/archive/ (still searchable)
 aca task add "<title>" [--priority high|medium|low] [--body "<text>"]
 aca task list [--all] [--json]       aca task start <id> [--session <id>]
 aca task done <id>...                aca task priority <id> <high|medium|low>
@@ -70,6 +71,7 @@ Memory is plain Markdown, reviewed in PRs like code:
 | `mem/GOTCHAS.md` | Traps that cannot be seen in the code (`add gotcha`) |
 | `mem/TASKS.md` | The task list with High, Medium and Low priority (`aca task`) |
 | `mem/notes/*.md` | Longer notes (`add note`) |
+| `mem/archive/*.md` | Old Status items and done tasks, moved word for word by `aca mem compact`; search still finds them |
 | `docs/` | Architecture, plan, data model, ADRs |
 
 Search is section-level BM25, so an agent reads a 100-token section instead of a whole
@@ -89,11 +91,22 @@ never committed; permanent knowledge is.
 - [x] T-003 Rename the helper
 ```
 
-`[ ]` is open, `[~]` in progress, `[x]` done (it stays where it was). New tasks go under
+`[ ]` is pending, `[~]` in progress, `[x]` done (it stays where it was), `[-]` stopped. New tasks go under
 Medium unless you pass `--priority`. A line you write without an id gets the next free one
 the next time aca writes the file; ids are never reused. `aca ctx` and the session brief show
 how many tasks are open per priority and the top one, and the `aca-start`, `aca-plan` and
 `aca-build` skills take tasks from the list, add to it and tick them off.
+
+Manage tasks with `aca task add|list|show|edit|start|done|stop|status|priority|rm`.
+`aca task status <id> <pending|in-progress|done|stopped>` sets any status; `list` shows pending
+and in-progress tasks, `--all` or `--status stopped` shows the rest. `rm` deletes a task with its
+notes (the file is in git, so `git diff` shows what went); removing the highest id can free it for reuse.
+
+**No commands to remember:** run `aca task serve` and open the address it prints (default
+`http://127.0.0.1:4173/`, change with `--port`). The page lists tasks by priority, with filters
+for open, pending, in progress, complete and stopped; you can add, edit, change status or
+priority, and delete (two clicks). It edits the same `mem/TASKS.md`. It listens on this machine
+only and every call needs a token made at start, so other websites cannot reach it. Ctrl+C stops it.
 
 Priority matters when agents collide: see "Several agents at once".
 

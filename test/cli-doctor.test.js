@@ -151,7 +151,7 @@ test('budget reports the always-on cost and exits 1 over --max', () => {
   const ok = m.aca(['budget'], { cwd: m.home });
   assert.equal(ok.code, 0, ok.err);
   assert.match(ok.out, /global standards/);
-  assert.match(ok.out, /skills \(5 x name\+description\)/);
+  assert.match(ok.out, /skills \(6 x name\+description\)/);
 
   const over = m.aca(['budget', '--max', '10'], { cwd: m.home });
   assert.equal(over.code, 1);

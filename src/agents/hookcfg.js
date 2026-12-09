@@ -7,10 +7,11 @@ import { START_SEC, STOP_SEC, EDIT_SEC, hookLine } from './hookcmd.js';
 export const HOOK_AGENTS = ['cursor', 'claude', 'codex', 'gemini'];
 
 // `edit` (before a file is changed) exists only where the agent documents a pre-tool hook that can refuse a call
-// and whose edit-tool input we have a shape for. Codex and Gemini CLI get start and stop only.
+// and whose edit-tool input we have a shape for. Codex and Gemini CLI get start and stop only. `compact` (before
+// the agent summarizes a long chat) saves a checkpoint the next start brief shows; only Claude Code has it.
 export const HOOK_EVENTS = {
   cursor: { start: 'sessionStart', stop: 'stop', edit: 'preToolUse' },
-  claude: { start: 'SessionStart', stop: 'Stop', edit: 'PreToolUse' },
+  claude: { start: 'SessionStart', stop: 'Stop', edit: 'PreToolUse', compact: 'PreCompact' },
   codex: { start: 'SessionStart', stop: 'Stop' },
   gemini: { start: 'SessionStart', stop: 'AfterAgent' },
 };
@@ -24,7 +25,7 @@ const EDIT_TOOLS = {
 
 const OURS = /aca\.mjs["']?\s+hook\s/;
 
-const SECONDS = { start: START_SEC, stop: STOP_SEC, edit: EDIT_SEC };
+const SECONDS = { start: START_SEC, stop: STOP_SEC, edit: EDIT_SEC, compact: START_SEC };
 const seconds = (key) => SECONDS[key];
 
 /** True when a hook handler was written by aca. */

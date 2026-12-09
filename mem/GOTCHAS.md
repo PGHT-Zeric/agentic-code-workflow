@@ -98,3 +98,7 @@ Symptom: a short --status wiped the long running Status list in mem/ACTIVE_CONTE
 ## git push says the receiving end does not support the repository's hash algorithm
 
 Symptom: git push -u origin main fails with 'the receiving end does not support this repository's hash algorithm'. Cause: the local repo uses SHA-1 (the git default) and the GitHub repo was created with SHA-256 (git ls-remote or the receive-pack advertisement shows object-format=sha256); the two formats cannot be mixed or converted. Fix: create the GitHub repo again with the default SHA-1 format, or rebuild the local repo with git init --object-format=sha256. Fixed on 2026-12-06 by recreating the remote as SHA-1.
+
+## Claude Code uses PreCompact stdout as instructions for the summary
+
+When a PreCompact hook exits 0 without blocking, Claude Code feeds its stdout to the compaction summary as instructions (docs: code.claude.com/docs/en/hooks). Our compact hook prints {} to keep the one-JSON-object rule. Do not put text there unless you mean to steer the summary, and keep it under 10,000 characters.

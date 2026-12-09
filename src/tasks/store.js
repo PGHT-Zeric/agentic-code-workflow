@@ -2,6 +2,7 @@
 //   - [ ] T-001 Fix the login redirect     open
 //   - [~] T-002 Add rate limiting          in progress
 //   - [x] T-003 Update the README          done
+//   - [-] T-004 Try the old API            stopped
 // The file stays hand-editable. Commands change single lines and leave all other text as written.
 
 import path from 'node:path';
@@ -9,14 +10,17 @@ import { readText, writeAtomic } from '../core/fsx.js';
 import { withLock } from '../core/lockdir.js';
 import { UsageError } from '../core/args.js';
 import { stateDir } from '../gate/state.js';
+import { archivedTaskMax } from '../memory/archive.js';
 
 export const LEVELS = ['high', 'medium', 'low'];
 export const TASKS_FILE = 'mem/TASKS.md';
 
 const TITLES = { high: 'High', medium: 'Medium', low: 'Low' };
-const STATUS = { ' ': 'open', '~': 'doing', x: 'done', X: 'done' };
-const BOX = { open: ' ', doing: '~', done: 'x' };
-const TASK = /^- \[([ ~xX])\][ \t]*(?:(T-\d+)\b[ \t]*)?(.*?)\s*$/;
+export const STATUSES = ['open', 'doing', 'done', 'stopped'];
+const STATUS = { ' ': 'open', '~': 'doing', x: 'done', X: 'done', '-': 'stopped' };
+const BOX = { open: ' ', doing: '~', done: 'x', stopped: '-' };
+const ALIAS = { pending: 'open', todo: 'open', 'in-progress': 'doing', progress: 'doing', complete: 'done', completed: 'done', stop: 'stopped' };
+const TASK = /^- \[([ ~xX-])\][ \t]*(?:(T-\d+)\b[ \t]*)?(.*?)\s*$/;
 const HEADING = /^#{1,6}\s+(.*?)\s*#*\s*$/;
 const SKELETON = [
   '# Tasks',
@@ -41,6 +45,14 @@ export function levelOf(value) {
   return level;
 }
 
+/** Check a status name; accepts pending, in-progress, complete and stop as well. */
+export function statusOf(value) {
+  const name = String(value ?? '').trim().toLowerCase();
+  const status = ALIAS[name] ?? name;
+  if (!STATUSES.includes(status)) throw new UsageError(`Status must be pending, in-progress, done or stopped (got "${value}").`);
+  return status;
+}
+
 /** Tasks in a list of lines: where each one sits (its line and any indented notes below it) and its priority. */
 function scanTasks(lines) {
   const tasks = [];
@@ -59,12 +71,13 @@ function scanTasks(lines) {
   return tasks;
 }
 
-const nextId = (tasks) => `T-${String(Math.max(0, ...tasks.map((t) => digits(t.id))) + 1).padStart(3, '0')}`;
+/** The next free id. `floor` is the highest archived number, so an id is never reused after `aca mem compact`. */
+const nextId = (tasks, floor = 0) => `T-${String(Math.max(floor, ...tasks.map((t) => digits(t.id))) + 1).padStart(3, '0')}`;
 
 /** Give hand-written lines an id, so every task can be named. */
-function numberTasks(lines, tasks) {
+function numberTasks(lines, tasks, floor) {
   for (const t of tasks.filter((x) => !x.id)) {
-    t.id = nextId(tasks);
+    t.id = nextId(tasks, floor);
     lines[t.at] = line(t);
   }
 }
@@ -98,8 +111,9 @@ function mutateTasks(root, edit) {
     const lines = text.split(/\r?\n/);
     if (lines.at(-1) === '') lines.pop();
     const tasks = scanTasks(lines);
-    numberTasks(lines, tasks);
-    const result = edit(lines, tasks);
+    const floor = archivedTaskMax(root);
+    numberTasks(lines, tasks, floor);
+    const result = edit(lines, tasks, floor);
     writeAtomic(file, `${lines.join(eol)}${eol}`);
     return result;
   });
@@ -119,14 +133,14 @@ export function addTask(root, { title, priority = 'medium', body = '' }) {
   const clean = String(title ?? '').replace(/\s+/g, ' ').trim();
   if (!clean) throw new UsageError('A title is required: aca task add "<title>"');
   const level = levelOf(priority);
-  return mutateTasks(root, (lines, tasks) => {
-    const id = nextId(tasks);
+  return mutateTasks(root, (lines, tasks, floor) => {
+    const id = nextId(tasks, floor);
     insertInto(lines, level, [line({ status: 'open', id, title: clean }), ...bodyLines(body)]);
     return { id, title: clean, priority: level, status: 'open' };
   });
 }
 
-/** Mark tasks open, doing or done. Every name is checked first, so a typo changes nothing. */
+/** Mark tasks open, doing, done or stopped. Every name is checked first, so a typo changes nothing. */
 export function setStatus(root, refs, status) {
   return mutateTasks(root, (lines, tasks) => {
     const found = refs.map((ref) => findTask(tasks, ref));
@@ -136,6 +150,33 @@ export function setStatus(root, refs, status) {
     }
     return found.map(publicTask);
   });
+}
+
+/** Change a task's title and/or notes (`body` replaces all notes; an empty string clears them). */
+export function editTask(root, ref, { title, body }) {
+  const clean = title === undefined ? undefined : String(title).replace(/\s+/g, ' ').trim();
+  if (clean === '') throw new UsageError('The title cannot be empty.');
+  if (clean === undefined && body === undefined) throw new UsageError('Nothing to change: pass --title and/or --body.');
+  return mutateTasks(root, (lines, tasks) => {
+    const t = findTask(tasks, ref);
+    if (clean !== undefined) t.title = clean;
+    lines.splice(t.at, t.end - t.at, line(t), ...(body === undefined ? lines.slice(t.at + 1, t.end) : bodyLines(body)));
+    return publicTask(t);
+  });
+}
+
+/** Delete tasks with their notes. Every name is checked first. Done work is better left to `aca mem compact`. */
+export function removeTask(root, refs) {
+  return mutateTasks(root, (lines, tasks) => {
+    const found = refs.map((ref) => findTask(tasks, ref));
+    for (const t of [...found].sort((a, b) => b.at - a.at)) lines.splice(t.at, t.end - t.at);
+    return found.map(publicTask);
+  });
+}
+
+/** One task with its notes. */
+export function getTask(root, ref) {
+  return findTask(listTasks(root, { all: true }).filter((t) => t.id), ref);
 }
 
 /** Move a task, with its notes, to the end of another priority. */
@@ -148,13 +189,13 @@ export function movePriority(root, ref, priority) {
   });
 }
 
-/** Tasks in priority order, then id order. Done tasks only with `all`. Each has `body` (the notes). */
+/** Tasks in priority order, then id order. Only pending and in-progress ones unless `all`. Each has `body` (the notes). */
 export function listTasks(root, { all = false } = {}) {
   const text = readText(path.join(root, TASKS_FILE));
   if (text === null) return [];
   const lines = text.split(/\r?\n/);
   return scanTasks(lines)
-    .filter((t) => all || t.status !== 'done')
+    .filter((t) => all || t.status === 'open' || t.status === 'doing')
     .map((t) => ({ ...publicTask(t), body: lines.slice(t.at + 1, t.end).map((l) => l.trim()).join('\n') }))
     .sort((a, b) => LEVELS.indexOf(a.priority) - LEVELS.indexOf(b.priority) || digits(a.id) - digits(b.id));
 }

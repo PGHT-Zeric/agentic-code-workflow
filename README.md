@@ -70,7 +70,7 @@ Always-on cost is about 460 tokens on the machine and 580 to 700 inside a projec
 
 | Scope | You run | It adds |
 |-------|---------|---------|
-| Once per machine | `aca install` | `~/.aca/` (a runtime copy, the standards, backups), the five skills, one marked block in each agent's global instructions, the Context7 MCP server, and, if you ask, hooks and a PATH entry |
+| Once per machine | `aca install` | `~/.aca/` (a runtime copy, the standards, backups), the six skills, one marked block in each agent's global instructions, the Context7 MCP server, and, if you ask, hooks and a PATH entry |
 | Once per project | `aca init` | `AGENTS.md` and `CLAUDE.md`, `.aca/config.json`, `mem/ACTIVE_CONTEXT.md`, `mem/KEY_DECISIONS.md`, `mem/GOTCHAS.md`. A new project also gets `docs/PLAN.md`, `docs/ARCHITECTURE.md` and `docs/ROADMAP.md` |
 
 Commit `AGENTS.md`, `CLAUDE.md`, `.aca/config.json`, `mem/` and `docs/`: they are the
@@ -82,7 +82,7 @@ stays on your machine; git ignores it.
 | Agent | Instructions | Skills | MCP | Hooks |
 |-------|:------------:|:------:|:---:|-------|
 | Cursor | yes | yes | yes | start, stop, edit guard |
-| Claude Code | yes | yes | yes | start, stop, edit guard |
+| Claude Code | yes | yes | yes | start, stop, edit guard, compaction checkpoint |
 | Codex | yes | yes | yes | start, stop (approve once with `/hooks`) |
 | Gemini CLI | yes | yes | yes | start, stop |
 | Antigravity, OpenCode, Copilot CLI | yes | yes | yes | none |
@@ -218,6 +218,7 @@ aca mem search "login"                    # find notes by section
 aca mem add decision "Use SQLite" --body "One file, no server to run."
 aca mem add gotcha "Tests need TZ=UTC" --body "Symptom: dates differ on CI."
 aca mem handoff --next "what remains"     # replaces each section you pass: read mem/ACTIVE_CONTEXT.md first
+aca mem compact                           # preview moving old status and done tasks to mem/archive/; --apply
 aca map                                   # compact project map
 aca budget                                # always-on token cost
 aca doctor                                # check the machine and the project
@@ -273,7 +274,7 @@ More: [Troubleshooting](docs/USAGE.md#troubleshooting). Every command and option
 |------|------|------------|
 | `~/.aca/` | Private runtime copy, standards file, install record, edit guard mode, backups | `aca uninstall` (backups, trust and an edited standards file are kept) |
 | Agent instruction files (`~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, ...) | One marked block; your text is untouched | `aca uninstall` |
-| `~/.agents/skills/aca-*` (and `~/.claude/skills`) | The five skills | `aca uninstall` |
+| `~/.agents/skills/aca-*` (and `~/.claude/skills`) | The six skills | `aca uninstall` |
 | MCP config of each agent | Context7, via pinned `add-mcp` | `aca remove context7` |
 | `~/.cursor/hooks.json`, `~/.claude/settings.json`, ... | Start and stop hooks (plus the edit guard for Cursor and Claude Code), only with `--hooks` | `aca uninstall` |
 | User PATH | `~/.aca/bin`, skip with `--no-path` | `aca uninstall` |
@@ -338,3 +339,4 @@ Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), research and sources
 [docs/RESEARCH.md](docs/RESEARCH.md), decisions: [docs/adr/](docs/adr/).
 
 MIT licensed. See [LICENSE](LICENSE).
+# agentic-code-workflow

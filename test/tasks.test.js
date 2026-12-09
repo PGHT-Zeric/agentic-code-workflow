@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { tempDir, write, read, cli, sandboxEnv, BIN } from './support.js';
-import { addTask, listTasks, setStatus, movePriority, taskSummary, taskPriority, taskLine, TASKS_FILE } from '../src/tasks/store.js';
+import { addTask, listTasks, setStatus, movePriority, editTask, removeTask, getTask, statusOf, taskSummary, taskPriority, taskLine, TASKS_FILE } from '../src/tasks/store.js';
 import { UsageError } from '../src/core/args.js';
 
 /** A folder that looks like an aca project to the CLI (only the config file's existence matters here). */
@@ -179,4 +179,67 @@ test('parallel `aca task add` calls lose nothing and never share an id', { timeo
   assert.equal(tasks.length, 6);
   assert.equal(new Set(tasks.map((t) => t.id)).size, 6);
   assert.deepEqual(tasks.map((t) => t.title).sort(), Array.from({ length: 6 }, (_, n) => `parallel ${n}`));
+});
+
+test('stopped is a status: `[-]` in the file, off the open list, still listed with --all', () => {
+  const root = project();
+  addTask(root, { title: 'a', priority: 'high' });
+  addTask(root, { title: 'b', priority: 'high' });
+  assert.equal(setStatus(root, ['T-001'], 'stopped')[0].status, 'stopped');
+  assert.match(read(fileOf(root)), /- \[-\] T-001 a/);
+  assert.deepEqual(listTasks(root).map((t) => t.id), ['T-002']);
+  assert.deepEqual(listTasks(root, { all: true }).map((t) => t.status), ['stopped', 'open']);
+  assert.equal(taskSummary(root).top.id, 'T-002');
+  assert.equal(taskPriority(root, 'T-001'), null, 'stopped work does not compete for files');
+  assert.equal(setStatus(root, ['T-001'], 'open')[0].status, 'open');
+});
+
+test('status names: pending, in-progress, complete and stop are accepted; others are usage errors', () => {
+  assert.deepEqual(['pending', 'in-progress', 'complete', 'stop', 'done'].map(statusOf), ['open', 'doing', 'done', 'stopped', 'done']);
+  assert.throws(() => statusOf('later'), /pending, in-progress, done or stopped/);
+});
+
+test('edit changes the title and/or notes in place; show reads one task', () => {
+  const root = project();
+  addTask(root, { title: 'old', body: 'note one\nnote two' });
+  addTask(root, { title: 'other' });
+  editTask(root, 'T-001', { title: 'new title' });
+  assert.equal(getTask(root, 'T-001').body, 'note one\nnote two', 'notes kept when only the title changes');
+  editTask(root, 'T-001', { body: 'fresh' });
+  assert.deepEqual(getTask(root, 't-1'), { id: 'T-001', title: 'new title', priority: 'medium', status: 'open', body: 'fresh' });
+  editTask(root, 'T-001', { body: '' });
+  assert.equal(getTask(root, 'T-001').body, '');
+  assert.equal(getTask(root, 'T-002').title, 'other');
+  assert.throws(() => editTask(root, 'T-001', {}), /Nothing to change/);
+  assert.throws(() => editTask(root, 'T-001', { title: ' ' }), /cannot be empty/);
+});
+
+test('rm deletes tasks with their notes, checks every name first, leaves the rest alone', () => {
+  const root = project();
+  addTask(root, { title: 'a', body: 'notes' });
+  addTask(root, { title: 'b' });
+  addTask(root, { title: 'c' });
+  assert.throws(() => removeTask(root, ['T-001', 'T-009']), UsageError);
+  assert.equal(listTasks(root).length, 3, 'nothing removed when one name was wrong');
+  assert.deepEqual(removeTask(root, ['T-001', 'T-003']).map((t) => t.id), ['T-001', 'T-003']);
+  assert.deepEqual(listTasks(root).map((t) => t.id), ['T-002']);
+  assert.ok(!read(fileOf(root)).includes('notes'));
+});
+
+test('aca task: show, edit, stop, status, rm and list --status', () => {
+  const root = project();
+  const run = (...args) => cli(['task', ...args], { cwd: root, env: env() });
+  run('add', 'Write docs', '--body', 'for v1');
+  run('add', 'Try the old API');
+  assert.match(run('show', 'T-001').out, /^T-001 \[medium\] Write docs \(open\)\nfor v1\n$/);
+  assert.match(run('edit', 'T-001', '--title', 'Write the docs').out, /edited T-001 \[medium\] Write the docs/);
+  assert.match(run('stop', 'T-002').out, /stopped T-002/);
+  assert.equal(run('list').out, 'Medium\n  T-001  Write the docs\n1 open (1 medium) \u00b7 1 stopped\n');
+  assert.equal(run('list', '--status', 'stopped').out, 'Medium\n  T-002  Try the old API [stopped]\n1 open (1 medium) \u00b7 1 stopped\n');
+  assert.match(run('status', 'T-001', 'in-progress').out, /T-001 is now doing/);
+  assert.match(run('status', 'T-001', 'complete').out, /T-001 is now done/);
+  assert.match(run('status', 'T-001', 'later').err, /pending, in-progress, done or stopped/);
+  assert.match(run('rm', 'T-001', 'T-002').out, /removed T-001, T-002/);
+  assert.match(run('list').out, /No open tasks/);
+  assert.equal(run('rm').code, 2);
 });

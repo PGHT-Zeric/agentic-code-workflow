@@ -39,14 +39,26 @@ function filesLine(root) {
   return `Last session touched: ${last.files.slice(0, 6).join(', ')}${extra}`;
 }
 
-/** The brief for a trusted project. `standards` is appended for agents with no global rules file. `session` is this chat's id. */
-export function buildBrief(root, cfg, { now = Date.now(), standards = '', session = '' } = {}) {
+/** After a compaction: what this chat had changed, since the summary may have dropped it. */
+function checkpointLine(cp, now) {
+  const when = `${cp.trigger ? `${cp.trigger}, ` : ''}${agoText(cp.at, now)}`;
+  if (!cp.files?.length) return `Chat compacted (${when}); no uncommitted changes then. Run \`aca ctx "<task>"\` to reload context.`;
+  const extra = cp.files.length > 8 ? ` (+${cp.files.length - 8})` : '';
+  return `Chat compacted (${when}). Uncommitted changes then: ${cp.files.slice(0, 8).join(', ')}${extra}. Re-read them before editing.`;
+}
+
+/**
+ * The brief for a trusted project. `standards` is appended for agents with no global rules file. `session` is this
+ * chat's id. `checkpoint` is what the compact hook saved, shown first after a compaction.
+ */
+export function buildBrief(root, cfg, { now = Date.now(), standards = '', session = '', checkpoint = null } = {}) {
   const active = readActive(root);
   const branch = branchName(root);
   const verify = Object.entries(cfg.commands).filter(([k, v]) => v && VERIFY_KEYS.includes(k)).map(([, v]) => `\`${v}\``);
 
   const lines = [`aca · ${cfg.project.name} (${cfg.project.kind})${branch ? ` · ${branch}` : ''}`];
   lines.push(verify.length ? `Verify: ${verify.join(' · ')}` : 'Verify: no commands configured (.aca/config.json)');
+  if (checkpoint) lines.push(checkpointLine(checkpoint, now));
   if (active?.task) lines.push(`Active: ${short(active.task)}${active.next ? ` | Next: ${short(active.next)}` : ''}`);
   if (active?.blockers) lines.push(`Blocked: ${short(active.blockers)}`);
   const tasks = taskLine(root, session);

@@ -7,8 +7,8 @@ const WIN = { platform: 'win32', node: 'node', script: 'C:\\Users\\me\\.aca\\run
 const NIX = { platform: 'linux', node: 'node', script: "/home/o'neil/.aca/runtime/bin/aca.mjs" };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-// The hooks each agent gets. `edit` (the pre-tool guard) is only for the two agents that document one.
-const KEYS = { cursor: ['start', 'stop', 'edit'], claude: ['start', 'stop', 'edit'], codex: ['start', 'stop'], gemini: ['start', 'stop'] };
+// The hooks each agent gets. `edit` (the pre-tool guard) is only for the two agents that document one; `compact` only for Claude Code.
+const KEYS = { cursor: ['start', 'stop', 'edit'], claude: ['start', 'stop', 'edit', 'compact'], codex: ['start', 'stop'], gemini: ['start', 'stop'] };
 const flags = (agent, on) => Object.fromEntries(KEYS[agent].map((key) => [key, on]));
 
 test('hookLine quotes for Windows shells and POSIX shells', () => {
